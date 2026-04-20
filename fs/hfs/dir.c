@@ -85,11 +85,6 @@ static int hfs_readdir(struct file *file, struct dir_context *ctx)
 			err = -EIO;
 			goto out;
 		}
-		//if (fd.entrylength < HFS_MIN_THREAD_SZ) {
-		//	pr_err("truncated catalog thread\n");
-		//	err = -EIO;
-		//	goto out;
-		//}
 		if (!dir_emit(ctx, "..", 2,
 			    be32_to_cpu(entry.thread.ParID), DT_DIR))
 			goto out;
