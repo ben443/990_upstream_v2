@@ -47,7 +47,7 @@ static const struct device_type disk_type;
 static void disk_check_events(struct disk_events *ev,
 			      unsigned int *clearing_ptr);
 static void disk_alloc_events(struct gendisk *disk);
-static void disk_add_events(struct gendisk *disk);
+static int disk_add_events(struct gendisk *disk);
 static void disk_del_events(struct gendisk *disk);
 static void disk_release_events(struct gendisk *disk);
 
@@ -738,7 +738,11 @@ static void __device_add_disk(struct device *parent, struct gendisk *disk,
 	 */
 	WARN_ON_ONCE(!blk_get_queue(disk->queue));
 
-	disk_add_events(disk);
+	retval = disk_add_events(disk);
+	if (retval) {
+		/* FIXME: handle error appropriately */
+		WARN_ON(1);
+	}
 	blk_integrity_add(disk);
 }
 
@@ -2303,15 +2307,19 @@ static void disk_alloc_events(struct gendisk *disk)
 	disk->ev = ev;
 }
 
-static void disk_add_events(struct gendisk *disk)
+static int disk_add_events(struct gendisk *disk)
 {
-	if (!disk->ev)
-		return;
+	int error;
 
-	/* FIXME: error handling */
-	if (sysfs_create_files(&disk_to_dev(disk)->kobj, disk_events_attrs) < 0)
+	if (!disk->ev)
+		return 0;
+
+	error = sysfs_create_files(&disk_to_dev(disk)->kobj, disk_events_attrs);
+	if (error < 0) {
 		pr_warn("%s: failed to create sysfs files for events\n",
 			disk->disk_name);
+		goto err;
+	}
 
 	mutex_lock(&disk_events_mutex);
 	list_add_tail(&disk->ev->node, &disk_events);
@@ -2322,6 +2330,12 @@ static void disk_add_events(struct gendisk *disk)
 	 * unblock kicks it into action.
 	 */
 	__disk_unblock_events(disk, true);
+	return 0;
+
+err:
+	kfree(disk->ev);
+	disk->ev = NULL;
+	return error;
 }
 
 static void disk_del_events(struct gendisk *disk)
