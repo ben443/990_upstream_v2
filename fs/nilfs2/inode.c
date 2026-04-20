@@ -842,23 +842,23 @@ void nilfs_update_inode(struct inode *inode, struct buffer_head *ibh, int flags)
 
 #define NILFS_MAX_TRUNCATE_BLOCKS	16384  /* 64MB for 4KB block */
 
-static void nilfs_truncate_bmap(struct nilfs_inode_info *ii,
+static int nilfs_truncate_bmap(struct nilfs_inode_info *ii,
 				unsigned long from)
 {
 	__u64 b;
 	int ret;
 
 	if (!test_bit(NILFS_I_BMAP, &ii->i_state))
-		return;
+		return 0;
 repeat:
 	ret = nilfs_bmap_last_key(ii->i_bmap, &b);
 	if (ret == -ENOENT)
-		return;
+		return 0;
 	else if (ret < 0)
 		goto failed;
 
 	if (b < from)
-		return;
+		return 0;
 
 	b -= min_t(__u64, NILFS_MAX_TRUNCATE_BLOCKS, b - from);
 	ret = nilfs_bmap_truncate(ii->i_bmap, b);
@@ -870,6 +870,7 @@ repeat:
 failed:
 	nilfs_warn(ii->vfs_inode.i_sb, "error %d truncating bmap (ino=%lu)",
 		   ret, ii->vfs_inode.i_ino);
+	return ret;
 }
 
 void nilfs_truncate(struct inode *inode)
@@ -965,16 +966,23 @@ void nilfs_evict_inode(struct inode *inode)
 		return;
 	}
 
-	/* TODO: some of the following operations may fail.  */
-	nilfs_truncate_bmap(ii, 0);
-	nilfs_mark_inode_dirty(inode);
-	clear_inode(inode);
-
-	ret = nilfs_ifile_delete_inode(ii->i_root->ifile, inode->i_ino);
+	ret = nilfs_truncate_bmap(ii, 0);
+	if (!ret) {
+		ret = nilfs_mark_inode_dirty(inode);
+		if (!ret)
+			ret = nilfs_ifile_delete_inode(ii->i_root->ifile,
+						       inode->i_ino);
+	}
 	if (!ret)
 		atomic64_dec(&ii->i_root->inodes_count);
 
+	clear_inode(inode);
 	nilfs_clear_inode(inode);
+
+	if (ret) {
+		nilfs_transaction_abort(sb);
+		return;
+	}
 
 	if (IS_SYNC(inode))
 		nilfs_set_transaction_flag(NILFS_TI_SYNC);
