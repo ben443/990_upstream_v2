@@ -2428,7 +2428,7 @@ static inline bool mem_boost_pgdat_wmark(struct pglist_data *pgdat)
 		zone = &pgdat->node_zones[z];
 		if (!managed_zone(zone))
 			continue;
-		mark = low_wmark_pages(zone); //TODO: low, high, or (low + high)/2
+		mark = (low_wmark_pages(zone) + high_wmark_pages(zone)) / 2;
 		if (zone_watermark_ok_safe(zone, 0, mark, 0))
 			return true;
 	}
