@@ -202,6 +202,33 @@ static void __init test_copy(void)
 	expect_eq_pbl("0-108,128-1023", bmap2, 1024);
 }
 
+static void __init test_complement(void)
+{
+	DECLARE_BITMAP(bmap1, 1024);
+	DECLARE_BITMAP(bmap2, 1024);
+
+	bitmap_zero(bmap1, 1024);
+	bitmap_zero(bmap2, 1024);
+
+	/* single-word bitmaps */
+	bitmap_set(bmap1, 0, 19);
+	bitmap_complement(bmap2, bmap1, 23);
+	expect_eq_pbl("19-22", bmap2, 23);
+
+	/* multi-word bitmaps */
+	bitmap_set(bmap1, 0, 109);
+	bitmap_complement(bmap2, bmap1, 1024);
+	expect_eq_pbl("109-1023", bmap2, 1024);
+
+	bitmap_fill(bmap1, 1024);
+	bitmap_complement(bmap2, bmap1, 1024);
+	expect_eq_pbl("", bmap2, 1024);
+
+	bitmap_zero(bmap1, 1024);
+	bitmap_complement(bmap2, bmap1, 1024);
+	expect_eq_pbl("0-1023", bmap2, 1024);
+}
+
 #define PARSE_TIME 0x1
 
 struct test_bitmap_parselist{
@@ -366,6 +393,7 @@ static int __init test_bitmap_init(void)
 	test_zero_clear();
 	test_fill_set();
 	test_copy();
+	test_complement();
 	test_bitmap_arr32();
 	test_bitmap_parselist();
 	test_mem_optimisations();
