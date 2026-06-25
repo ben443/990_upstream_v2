@@ -543,7 +543,7 @@ if not (valid1 and valid2):
     sys.exit()
 
 if cpu_list:
-    for p in re.split("[,]", cpu_list):
+    for p in cpu_list.split(","):
         if int(p) < MAX_CPUS :
             cpu_mask[int(p)] = 1
 else:
